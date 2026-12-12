@@ -120,6 +120,142 @@ export type Database = {
           },
         ]
       }
+      erp_bank_statement_lines: {
+        Row: {
+          amount: number
+          company_id: string
+          created_at: string
+          description: string
+          id: string
+          matched_at: string | null
+          matched_by: string | null
+          matched_document_id: string | null
+          matched_payment_id: string | null
+          reference: string | null
+          statement_id: string
+          status: string
+          transaction_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          company_id: string
+          created_at?: string
+          description: string
+          id?: string
+          matched_at?: string | null
+          matched_by?: string | null
+          matched_document_id?: string | null
+          matched_payment_id?: string | null
+          reference?: string | null
+          statement_id: string
+          status?: string
+          transaction_date: string
+        }
+        Update: {
+          amount?: number
+          company_id?: string
+          created_at?: string
+          description?: string
+          id?: string
+          matched_at?: string | null
+          matched_by?: string | null
+          matched_document_id?: string | null
+          matched_payment_id?: string | null
+          reference?: string | null
+          statement_id?: string
+          status?: string
+          transaction_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_bank_statement_lines_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "erp_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_bank_statement_lines_matched_document_id_fkey"
+            columns: ["matched_document_id"]
+            isOneToOne: false
+            referencedRelation: "erp_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_bank_statement_lines_matched_payment_id_fkey"
+            columns: ["matched_payment_id"]
+            isOneToOne: false
+            referencedRelation: "erp_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_bank_statement_lines_statement_id_fkey"
+            columns: ["statement_id"]
+            isOneToOne: false
+            referencedRelation: "erp_bank_statements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      erp_bank_statements: {
+        Row: {
+          account_id: string
+          closing_balance: number
+          company_id: string
+          created_at: string
+          currency: string
+          id: string
+          imported_by: string
+          name: string
+          opening_balance: number
+          period_end: string
+          period_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          closing_balance: number
+          company_id: string
+          created_at?: string
+          currency?: string
+          id?: string
+          imported_by?: string
+          name: string
+          opening_balance: number
+          period_end: string
+          period_start: string
+        }
+        Update: {
+          account_id?: string
+          closing_balance?: number
+          company_id?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          imported_by?: string
+          name?: string
+          opening_balance?: number
+          period_end?: string
+          period_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_bank_statements_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "erp_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_bank_statements_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "erp_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       erp_communications: {
         Row: {
           channel: string
@@ -316,11 +452,13 @@ export type Database = {
           exchange_rate: number
           id: string
           kind: string
+          match_status: string
           notes: string | null
           number: string
           original_document_id: string | null
           party_id: string | null
           posted_at: string | null
+          purchase_receipt_id: string | null
           status: string
           subtotal: number
           supplier_reference: string | null
@@ -343,11 +481,13 @@ export type Database = {
           exchange_rate?: number
           id?: string
           kind: string
+          match_status?: string
           notes?: string | null
           number: string
           original_document_id?: string | null
           party_id?: string | null
           posted_at?: string | null
+          purchase_receipt_id?: string | null
           status?: string
           subtotal?: number
           supplier_reference?: string | null
@@ -369,11 +509,13 @@ export type Database = {
           exchange_rate?: number
           id?: string
           kind?: string
+          match_status?: string
           notes?: string | null
           number?: string
           original_document_id?: string | null
           party_id?: string | null
           posted_at?: string | null
+          purchase_receipt_id?: string | null
           status?: string
           subtotal?: number
           supplier_reference?: string | null
@@ -401,6 +543,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "erp_parties"
             referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "erp_documents_purchase_receipt_id_fkey"
+            columns: ["purchase_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "erp_purchase_receipts"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -739,6 +888,64 @@ export type Database = {
           },
         ]
       }
+      erp_purchase_receipts: {
+        Row: {
+          bin_location: string | null
+          company_id: string
+          created_at: string
+          created_by: string
+          delivery_note: string
+          id: string
+          purchase_order_id: string
+          receipt_date: string
+          receipt_number: string
+          status: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          bin_location?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string
+          delivery_note: string
+          id?: string
+          purchase_order_id: string
+          receipt_date: string
+          receipt_number: string
+          status?: string
+          total: number
+        }
+        Update: {
+          bin_location?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          delivery_note?: string
+          id?: string
+          purchase_order_id?: string
+          receipt_date?: string
+          receipt_number?: string
+          status?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_purchase_receipts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "erp_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_purchase_receipts_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: true
+            referencedRelation: "erp_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       erp_saved_views: {
         Row: {
           company_id: string
@@ -798,6 +1005,7 @@ export type Database = {
           item: string
           kind: string
           movement_date: string
+          purchase_receipt_id: string | null
           quantity: number
           reason: string | null
           reference: string | null
@@ -818,6 +1026,7 @@ export type Database = {
           item: string
           kind: string
           movement_date?: string
+          purchase_receipt_id?: string | null
           quantity: number
           reason?: string | null
           reference?: string | null
@@ -837,6 +1046,7 @@ export type Database = {
           item?: string
           kind?: string
           movement_date?: string
+          purchase_receipt_id?: string | null
           quantity?: number
           reason?: string | null
           reference?: string | null
@@ -859,6 +1069,13 @@ export type Database = {
             columns: ["document_id"]
             isOneToOne: false
             referencedRelation: "erp_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "erp_stock_movements_purchase_receipt_id_fkey"
+            columns: ["purchase_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "erp_purchase_receipts"
             referencedColumns: ["id"]
           },
           {
@@ -1836,6 +2053,15 @@ export type Database = {
         }
         Returns: string
       }
+      erp_create_matched_bill: {
+        Args: {
+          p_date: string
+          p_due: string
+          p_po: string
+          p_supplier_ref: string
+        }
+        Returns: string
+      }
       erp_create_purchase_order: {
         Args: {
           p_company: string
@@ -1867,6 +2093,19 @@ export type Database = {
         Returns: undefined
       }
       erp_etims_test_validate: { Args: { p_document: string }; Returns: string }
+      erp_import_bank_statement: {
+        Args: {
+          p_account: string
+          p_closing: number
+          p_company: string
+          p_end: string
+          p_lines: Json
+          p_name: string
+          p_opening: number
+          p_start: string
+        }
+        Returns: string
+      }
       erp_initialize: { Args: { p_company: string }; Returns: undefined }
       erp_log_communication: {
         Args: {
@@ -1887,6 +2126,19 @@ export type Database = {
         Returns: string
       }
       erp_post_invoice: { Args: { p_document: string }; Returns: string }
+      erp_post_matched_purchase_bill: {
+        Args: { p_bill: string }
+        Returns: string
+      }
+      erp_receive_purchase_delivery: {
+        Args: {
+          p_bin: string
+          p_date: string
+          p_delivery_note: string
+          p_po: string
+        }
+        Returns: string
+      }
       erp_receive_purchase_order: {
         Args: {
           p_bin: string
@@ -1895,6 +2147,10 @@ export type Database = {
           p_supplier_ref: string
         }
         Returns: string
+      }
+      erp_reconcile_statement_line: {
+        Args: { p_document: string; p_line: string; p_payment: string }
+        Returns: undefined
       }
       erp_record_payment: {
         Args: {
@@ -1934,6 +2190,7 @@ export type Database = {
       }
       erp_request_approval: { Args: { p_document: string }; Returns: undefined }
       erp_run_selftest: { Args: { p_company: string }; Returns: Json }
+      erp_run_selftest_v2: { Args: { p_company: string }; Returns: Json }
       erp_save_company: {
         Args: {
           p_address: string
@@ -1976,6 +2233,10 @@ export type Database = {
           p_movement: string
         }
         Returns: string
+      }
+      erp_unreconcile_statement_line: {
+        Args: { p_line: string }
+        Returns: undefined
       }
       generate_project_code: {
         Args: Record<PropertyKey, never>

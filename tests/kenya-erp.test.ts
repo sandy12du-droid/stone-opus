@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { searchKenya } from "../src/lib/kenya-search";
 import { buildKenyaAiContext, validKenyaCitations } from "../src/lib/kenya-ai";
+import { kenyaStatementSummary, parseKenyaBankCsv } from "../src/lib/kenya-reconciliation";
 
 const KE = "ke", HQ = "hq";
 const fixture: any = {
@@ -56,7 +57,7 @@ describe.if(Boolean(live))("Kenya ledger (live database, rolled back)", () => {
   test("invoices, expenses, refunds and stock movements post balanced, Kenya-only journals", async () => {
     const [ke] = await api("stone_warehouses?code=eq.WH-NBO&select=id");
     const [company] = await api(`erp_companies?warehouse_id=eq.${ke.id}&select=id`);
-    const result = await api("rpc/erp_run_selftest", { method: "POST", body: JSON.stringify({ p_company: company.id }) });
+    const result = await api("rpc/erp_run_selftest_v2", { method: "POST", body: JSON.stringify({ p_company: company.id }) });
     expect(result.message).toStartWith("PASS");
     expect(result.passed).toBe(true);
   }, 30000);
@@ -81,6 +82,26 @@ describe("Kenya AI retrieval", () => {
     const { candidates } = buildKenyaAiContext(fixture, "Show invoice INV-1");
     const valid = validKenyaCitations(candidates, [{ id: "d1", kind: "invoice" }, { id: "x1", kind: "invoice" }]);
     expect(valid.map(r => r.id)).toEqual(["d1"]);
+  });
+});
+
+describe("Kenya bank statements", () => {
+  test("parses quoted CSV values, references and payment directions", () => {
+    const rows = parseKenyaBankCsv('Date,Reference,Description,Amount,Balance\n2026-12-01,MPESA1,"Kitchens, invoice INV-1","1,160.00",1160\n2026-12-02,FUEL,"Shell, fuel",(1160.00),0');
+    expect(rows).toEqual([
+      { date: "2026-12-01", reference: "MPESA1", description: "Kitchens, invoice INV-1", amount: 1160 },
+      { date: "2026-12-02", reference: "FUEL", description: "Shell, fuel", amount: -1160 },
+    ]);
+  });
+  test("closing balance equals opening plus signed statement movements", () => {
+    const summary = kenyaStatementSummary(500, 660, [{ amount: 1160, status: "reconciled" }, { amount: -1000, status: "unmatched" }]);
+    expect(summary.calculatedClosing).toBe(660);
+    expect(summary.difference).toBe(0);
+    expect(summary.reconciled).toBe(1160);
+    expect(summary.unmatched).toBe(1);
+  });
+  test("rejects statement rows without a usable amount", () => {
+    expect(() => parseKenyaBankCsv("Date,Description,Amount\n2026-12-01,Opening,0")).toThrow("non-zero");
   });
 });
 

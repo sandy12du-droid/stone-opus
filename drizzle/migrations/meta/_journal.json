@@ -120,6 +120,41 @@
       "when": 1797091973217,
       "tag": "0016_restrict_stone_record_reads_to_assigned_users",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797092723919,
+      "tag": "0017_restrict_products_and_require_owner_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797092790430,
+      "tag": "0018_kenya_delivery_receipts_and_bill_matching",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797092817553,
+      "tag": "0019_kenya_bank_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797092972633,
+      "tag": "0020_kenya_workflow_integrity_selftest",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797093096392,
+      "tag": "0021_bind_role_checks_and_restrict_project_reads",
+      "breakpoints": true
     }
   ]
 }

@@ -49,6 +49,15 @@ export const createKenyaPurchaseOrder = createServerFn({ method: "POST" }).middl
 export const receiveKenyaPurchaseOrder = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(z.object({ document_id: z.string().uuid(), supplier_ref: text.min(1), date: isoDate, bin: text }))
   .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_receive_purchase_order", { p_po: data.document_id, p_supplier_ref: data.supplier_ref, p_date: data.date, p_bin: data.bin }); rpcError(r.error); return { id: r.data as string }; });
+export const receiveKenyaPurchaseDelivery = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ document_id: z.string().uuid(), delivery_note: text.min(1).max(200), date: isoDate, bin: text.max(200) }))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_receive_purchase_delivery", { p_po: data.document_id, p_delivery_note: data.delivery_note, p_date: data.date, p_bin: data.bin }); rpcError(r.error); return { id: r.data as string }; });
+export const createKenyaMatchedBill = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ document_id: z.string().uuid(), supplier_ref: text.min(1).max(200), date: isoDate, due: isoDate }))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_create_matched_bill", { p_po: data.document_id, p_supplier_ref: data.supplier_ref, p_date: data.date, p_due: data.due }); rpcError(r.error); return { id: r.data as string }; });
+export const postKenyaPurchaseBill = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ document_id: z.string().uuid() }))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_post_matched_purchase_bill", { p_bill: data.document_id }); rpcError(r.error); return { journal: r.data as string }; });
 export const creditKenyaInvoice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(z.object({ document_id: z.string().uuid(), reason: text.min(1), date: isoDate }))
   .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_credit_invoice", { p_invoice: data.document_id, p_reason: data.reason, p_date: data.date }); rpcError(r.error); return { id: r.data as string }; });
@@ -77,5 +86,15 @@ export const validateKenyaEtims = createServerFn({ method: "POST" }).middleware(
   .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_etims_test_validate", { p_document: data.document_id }); rpcError(r.error); return { id: r.data as string }; });
 export const logKenyaCommunication = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ document_id: z.string().uuid(), channel: z.enum(["email", "whatsapp"]), recipient: z.string().trim().min(3).max(200), status: z.enum(["opened_in_app", "confirmed_sent", "failed"]), note: z.string().max(500) }))
   .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_log_communication", { p_document: data.document_id, p_channel: data.channel, p_recipient: data.recipient, p_status: data.status, p_note: data.note }); rpcError(r.error); return { id: r.data as string }; });
+const bankLine = z.object({ date: isoDate, reference: text.max(200), description: text.min(1).max(500), amount: z.number().finite().refine(n => n !== 0) });
+export const importKenyaBankStatement = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ company_id: z.string().uuid(), account_id: z.string().uuid(), name: z.string().trim().min(1).max(120), start: isoDate, end: isoDate, opening: z.number().finite(), closing: z.number().finite(), lines: z.array(bankLine).min(1).max(5000) }))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_import_bank_statement", { p_company: data.company_id, p_account: data.account_id, p_name: data.name, p_start: data.start, p_end: data.end, p_opening: data.opening, p_closing: data.closing, p_lines: data.lines }); rpcError(r.error); return { id: r.data as string }; });
+export const reconcileKenyaBankLine = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ line_id: z.string().uuid(), payment_id: z.string().uuid().nullable(), document_id: z.string().uuid().nullable() }).refine(v => (v.payment_id === null) !== (v.document_id === null), "Choose one book transaction"))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_reconcile_statement_line", { p_line: data.line_id, p_payment: data.payment_id as string, p_document: data.document_id as string }); rpcError(r.error); return { ok: true }; });
+export const unreconcileKenyaBankLine = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ line_id: z.string().uuid() }))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_unreconcile_statement_line", { p_line: data.line_id }); rpcError(r.error); return { ok: true }; });
 export const runKenyaSelfTest = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ company_id: z.string().uuid() }))
-  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_run_selftest", { p_company: data.company_id }); rpcError(r.error); return r.data as { passed: boolean; message: string }; });
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_run_selftest_v2", { p_company: data.company_id }); rpcError(r.error); return r.data as { passed: boolean; message: string }; });

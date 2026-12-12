@@ -21,7 +21,7 @@ const Err = ({ e }: { e: Error | null }) => e ? <p role="alert" className="text-
 
 // ---------- CSV ----------
 export function downloadCsv(name: string, header: string[], rows: (string | number | null | undefined)[][]) {
-  const esc = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const esc = (v: unknown) => { const raw = v == null ? "" : String(v); const s = typeof v === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const csv = [header, ...rows].map(r => r.map(esc).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
@@ -49,12 +49,10 @@ function ApprovalControls({ data, doc }: { data: KenyaData; doc: Doc }) {
   const [note, setNote] = useState("");
   const req = useMutation({ mutationFn: () => request({ data: { document_id: doc.id } }), onSuccess: refresh });
   const dec = useMutation({ mutationFn: (approve: boolean) => decide({ data: { document_id: doc.id, approve, note } }), onSuccess: refresh });
-  const threshold = Number(data.company.approval_threshold);
   if (doc.status !== "draft") return doc.approval_status !== "not_required" ? <p className="text-xs text-muted-foreground">Approval: {doc.approval_status}{doc.approval_note ? ` — ${doc.approval_note}` : ""}</p> : null;
-  const needed = threshold > 0 && Number(doc.total) >= threshold;
-  const approver = ["owner", "manager"].includes(data.role);
+  const approver = data.role === "owner";
   return <div className="space-y-2 border-t border-border pt-4 text-sm">
-    <p><span className="text-muted-foreground">Approval:</span> <span className="capitalize">{doc.approval_status.replace("_", " ")}</span>{needed && doc.approval_status !== "approved" && <span className="text-muted-foreground"> · required before posting (threshold {ksh(threshold)})</span>}{doc.approval_note && ` — ${doc.approval_note}`}</p>
+    <p><span className="text-muted-foreground">Approval:</span> <span className="capitalize">{doc.approval_status.replace("_", " ")}</span>{doc.approval_status !== "approved" && <span className="text-muted-foreground"> · owner approval required before posting</span>}{doc.approval_note && ` — ${doc.approval_note}`}</p>
     <div className="flex flex-wrap gap-2">
       {canWrite(data.role) && ["not_required", "rejected"].includes(doc.approval_status) && <Button size="sm" variant="outline" onClick={() => req.mutate()} disabled={req.isPending}>Request approval</Button>}
       {approver && doc.approval_status === "pending" && <><Input className="h-9 w-56" placeholder="Note (required to reject)" value={note} onChange={e => setNote(e.target.value)} /><Button size="sm" onClick={() => dec.mutate(true)} disabled={dec.isPending}>Approve</Button><Button size="sm" variant="outline" onClick={() => dec.mutate(false)} disabled={dec.isPending}>Reject</Button></>}
@@ -175,7 +173,8 @@ function ExpenseDetail({ data, doc, close }: { data: KenyaData; doc: Doc; close:
     <div className="flex items-center justify-between"><h2 className="font-semibold">{doc.number}</h2><Button size="sm" variant="ghost" onClick={close}>Close</Button></div>
     <ul className="text-sm">{items.map(i => <li key={i.id} className="flex justify-between border-b border-border py-2"><span>{i.description} · {Number(i.quantity)} {i.unit}</span><span className="tabular-nums">{ksh(Number(i.net_amount))} + VAT {ksh(Number(i.tax_amount))}</span></li>)}</ul>
     <p className="text-right text-sm font-medium">Total {ksh(Number(doc.total))}</p>
-    {doc.status === "draft" && canWrite(data.role) && <div className="flex flex-wrap items-end gap-2"><div className="w-48"><Label className="text-xs">Paid from</Label><select aria-label="Paid from" className={selectCls} value={acct} onChange={e => setAcct(e.target.value)}>{accts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div><Button size="sm" onClick={() => m.mutate()} disabled={m.isPending}>{m.isPending ? "Posting…" : "Post expense"}</Button></div>}
+    {doc.status === "draft" && canWrite(data.role) && doc.approval_status === "approved" && <div className="flex flex-wrap items-end gap-2"><div className="w-48"><Label className="text-xs">Paid from</Label><select aria-label="Paid from" className={selectCls} value={acct} onChange={e => setAcct(e.target.value)}>{accts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div><Button size="sm" onClick={() => m.mutate()} disabled={m.isPending}>{m.isPending ? "Posting…" : "Post expense"}</Button></div>}
+    {doc.status === "draft" && doc.approval_status !== "approved" && <p className="text-xs text-muted-foreground">Posting is locked until the company owner approves this expense.</p>}
     {doc.status === "posted" && <p className="text-xs text-muted-foreground">Posted: Operating Expenses + Input VAT (debit), payment account (credit).</p>}
     <Err e={m.error} />
     <ApprovalControls data={data} doc={doc} />
@@ -186,9 +185,8 @@ function ExpenseDetail({ data, doc, close }: { data: KenyaData; doc: Doc; close:
 export function Approvals({ data }: { data: KenyaData }) {
   const pending = data.documents.filter(d => d.approval_status === "pending" && d.status === "draft");
   const history = data.documents.filter(d => ["approved", "rejected"].includes(d.approval_status)).slice(0, 30);
-  const t = Number(data.company.approval_threshold);
   return <>
-    <p className="mb-5 text-sm text-muted-foreground">{t > 0 ? `Invoices and expenses of ${ksh(t)} or more need owner or manager approval before posting.` : "Approval threshold is off. The owner can set one in Tax / eTIMS settings."}</p>
+    <p className="mb-5 text-sm text-muted-foreground">Every invoice and expense requires a company owner's decision before posting. Accountants and managers can prepare drafts, but cannot approve them.</p>
     <h2 className="mb-3 text-sm font-semibold">Waiting for approval ({pending.length})</h2>
     {pending.length === 0 ? <p className="mb-8 border-y border-border py-6 text-sm text-muted-foreground">Nothing is waiting.</p> : <div className="mb-8 space-y-4">{pending.map(d => <div key={d.id} className="border-y border-border py-3"><p className="text-sm"><span className="font-mono text-xs">{d.number}</span> · <span className="capitalize">{d.kind}</span> · {partyName(data, d.party_id) || "—"} · <span className="font-medium">{ksh(Number(d.total))}</span></p><ApprovalControls data={data} doc={d} /></div>)}</div>}
     <h2 className="mb-3 text-sm font-semibold">Recent decisions</h2>
@@ -201,9 +199,9 @@ export function TaxSettings({ data }: { data: KenyaData }) {
   const refresh = useRefresh(); const saveTax = useServerFn(saveKenyaTaxCode); const saveCtl = useServerFn(saveKenyaControls);
   const taxEditable = ["owner", "accountant"].includes(data.role); const owner = data.role === "owner";
   const [edit, setEdit] = useState<{ id: string | null; name: string; rate: string; treatment: string } | null>(null);
-  const [ctl, setCtl] = useState({ mode: data.company.etims_mode as "disabled" | "test", threshold: String(data.company.approval_threshold) });
+  const [ctl, setCtl] = useState({ mode: data.company.etims_mode as "disabled" | "test" });
   const tax = useMutation({ mutationFn: () => saveTax({ data: { company_id: data.company.id, id: edit!.id, name: edit!.name, rate: Number(edit!.rate), treatment: edit!.treatment as "standard" } }), onSuccess: () => { setEdit(null); refresh(); } });
-  const c = useMutation({ mutationFn: () => saveCtl({ data: { company_id: data.company.id, etims_mode: ctl.mode, threshold: Number(ctl.threshold) || 0 } }), onSuccess: refresh });
+  const c = useMutation({ mutationFn: () => saveCtl({ data: { company_id: data.company.id, etims_mode: ctl.mode, threshold: Number(data.company.approval_threshold) } }), onSuccess: refresh });
   const passed = data.etims.filter(s => s.status === "test_passed").length;
   return <div className="grid gap-10 lg:grid-cols-2">
     <section>
@@ -222,8 +220,9 @@ export function TaxSettings({ data }: { data: KenyaData }) {
       <h2 className="mb-3 text-sm font-semibold">KRA eTIMS & approvals</h2>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); c.mutate(); }}>
         <div><Label className="text-xs">eTIMS connection</Label><select aria-label="eTIMS mode" disabled={!owner} className={selectCls} value={ctl.mode} onChange={e => setCtl({ ...ctl, mode: e.target.value as "test" })}><option value="disabled">Disabled</option><option value="test">Test mode (local validation only)</option></select></div>
-        <p className="text-xs text-muted-foreground">Live submission isn't available: it needs an approved KRA eTIMS integration and device credentials. Test mode checks invoices for KRA PINs, VAT and totals and records the result; nothing is sent to KRA. {passed} invoice check{passed === 1 ? "" : "s"} passed so far.</p>
-        <div><Label className="text-xs">Approval threshold (KSh, 0 = off)</Label><Input aria-label="Approval threshold" disabled={!owner} type="number" min="0" step="1" value={ctl.threshold} onChange={e => setCtl({ ...ctl, threshold: e.target.value })} /></div>
+        <p className="text-xs text-muted-foreground">Live submission is unavailable because this company does not yet have approved KRA credentials. Test mode checks invoices for KRA PINs, VAT and totals and records the result; nothing is sent to KRA. {passed} invoice check{passed === 1 ? "" : "s"} passed so far.</p>
+        <div className="rounded-md border border-border p-3 text-xs"><p className="font-medium">Live OSCU onboarding checklist</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground"><li>Sign in to the KRA eTIMS taxpayer portal and submit an eTIMS service request for an Online Sales Control Unit (OSCU).</li><li>Complete KRA testing, vetting and production device approval for Arquane Surfaces Kenya Limited.</li><li>Initialize the approved device with the company PIN, branch ID and device serial number to receive its communication key.</li><li>Return with the production credentials. Live mode will remain disabled until then.</li></ol><div className="mt-3 flex flex-wrap gap-3"><a href="https://www.kra.go.ke/business/etims-electronic-tax-invoice-management-system/learn-about-etims/etims-system-to-system-integration" target="_blank" rel="noreferrer" className="text-primary hover:underline">Official integration guide</a><a href="https://etims-sbx.kra.go.ke" target="_blank" rel="noreferrer" className="text-primary hover:underline">KRA sandbox portal</a></div></div>
+        <p className="text-xs text-muted-foreground">All invoices and expenses require owner approval. The former amount threshold no longer bypasses this control.</p>
         {owner ? <Button type="submit" size="sm" disabled={c.isPending}>{c.isPending ? "Saving…" : "Save settings"}</Button> : <p className="text-xs text-muted-foreground">Only the company owner can change these.</p>}
         <Err e={c.error} />
       </form>

@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertStaff } from "@/lib/staff-auth";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -44,6 +45,7 @@ export const createShipment = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = context.supabase;
     const { data: refRow } = await supabaseAdmin.rpc("generate_shipment_reference");
     const reference = (refRow as unknown as string) ?? `SHP-${Date.now()}`;
@@ -81,6 +83,7 @@ export const createShipment = createServerFn({ method: "POST" })
   });
 
 export const updateShipmentStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; status: string; message?: string; location?: string }) =>
     z.object({
       id: z.string().uuid(),
@@ -89,7 +92,8 @@ export const updateShipmentStatus = createServerFn({ method: "POST" })
       location: z.string().optional(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const nowIso = new Date().toISOString();
     const today = nowIso.slice(0, 10);
@@ -118,6 +122,7 @@ export const updateShipmentStatus = createServerFn({ method: "POST" })
   });
 
 export const addShipmentEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { shipment_id: string; event_type: string; location?: string; message?: string }) =>
     z.object({
       shipment_id: z.string().uuid(),
@@ -126,7 +131,8 @@ export const addShipmentEvent = createServerFn({ method: "POST" })
       message: z.string().optional(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { error } = await supabaseAdmin.from("stone_shipment_events").insert({
       shipment_id: data.shipment_id,

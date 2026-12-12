@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertStaff } from "@/lib/staff-auth";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -37,6 +38,7 @@ export const createProject = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = context.supabase;
     const { data: codeRow } = await supabaseAdmin.rpc("generate_project_code");
     const code = (codeRow as unknown as string) ?? `PRJ-${Date.now()}`;
@@ -64,10 +66,12 @@ export const createProject = createServerFn({ method: "POST" })
 
 // -------- Update project status --------
 export const updateProjectStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; status: string }) =>
     z.object({ id: z.string().uuid(), status: z.string() }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { error } = await supabaseAdmin
       .from("stone_projects")
@@ -79,6 +83,7 @@ export const updateProjectStatus = createServerFn({ method: "POST" })
 
 // -------- Add work order --------
 export const addWorkOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: {
     project_id: string;
     title: string;
@@ -96,7 +101,8 @@ export const addWorkOrder = createServerFn({ method: "POST" })
       due_date: z.string().optional(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { data: codeRow } = await supabaseAdmin.rpc("generate_work_order_code");
     const code = (codeRow as unknown as string) ?? `WO-${Date.now()}`;
@@ -126,6 +132,7 @@ export const addWorkOrder = createServerFn({ method: "POST" })
 
 // -------- Advance work-order stage --------
 export const advanceWorkOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; to_stage: string; message?: string }) =>
     z.object({
       id: z.string().uuid(),
@@ -133,7 +140,8 @@ export const advanceWorkOrder = createServerFn({ method: "POST" })
       message: z.string().optional(),
     }).parse(d),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { data: current } = await supabaseAdmin
       .from("stone_work_orders")

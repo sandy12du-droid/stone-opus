@@ -1,10 +1,8 @@
-// Quotations mutation layer — server functions.
-// No auth is wired yet in the app, so writes run via the admin client inside
-// the handler (never at module scope). When roles ship, gate these with
-// requireSupabaseAuth + a role check.
+// Quotations mutation layer — authenticated staff mutations only.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertStaff } from "@/lib/staff-auth";
 
 // -------- Helpers --------
 async function admin() {
@@ -67,6 +65,7 @@ export const createQuotation = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = context.supabase;
     const { data: row, error } = await supabaseAdmin
       .from("stone_quotations")
@@ -90,6 +89,7 @@ export const createQuotation = createServerFn({ method: "POST" })
 
 // -------- Update header --------
 export const updateQuotationHeader = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: {
     id: string;
     patch: Partial<{
@@ -106,8 +106,25 @@ export const updateQuotationHeader = createServerFn({ method: "POST" })
       notes: string | null;
       tax_rate: number;
     }>;
-  }) => d)
-  .handler(async ({ data }) => {
+  }) => z.object({
+    id: z.string().uuid(),
+    patch: z.object({
+      customer_name: z.string().trim().min(1).max(200),
+      customer_company: z.string().max(200).nullable(),
+      customer_email: z.union([z.string().email(), z.literal("")]).nullable(),
+      customer_country: z.string().max(100).nullable(),
+      customer_flag: z.string().max(16),
+      project_name: z.string().max(200).nullable(),
+      owner_name: z.string().max(200),
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      incoterm: z.string().max(20),
+      valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+      notes: z.string().max(5000).nullable(),
+      tax_rate: z.number().min(0).max(100),
+    }).partial().strict(),
+  }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { error } = await supabaseAdmin
       .from("stone_quotations")
@@ -120,8 +137,10 @@ export const updateQuotationHeader = createServerFn({ method: "POST" })
 
 // -------- Add item from product --------
 export const addQuotationItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { quotation_id: string; product_id: string; quantity?: number }) => d)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { data: p, error: pErr } = await supabaseAdmin
       .from("stone_products")
@@ -159,6 +178,7 @@ export const addQuotationItem = createServerFn({ method: "POST" })
 
 // -------- Update item --------
 export const updateQuotationItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: {
     id: string;
     quotation_id: string;
@@ -166,7 +186,8 @@ export const updateQuotationItem = createServerFn({ method: "POST" })
     unit_price?: number;
     description?: string;
   }) => d)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const patch: {
       description?: string;
@@ -200,8 +221,10 @@ export const updateQuotationItem = createServerFn({ method: "POST" })
 
 // -------- Remove item --------
 export const removeQuotationItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; quotation_id: string }) => d)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { error } = await supabaseAdmin
       .from("stone_quotation_items")
@@ -214,8 +237,10 @@ export const removeQuotationItem = createServerFn({ method: "POST" })
 
 // -------- Send (reserves available slabs for linked products) --------
 export const sendQuotation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => d)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
 
     const { data: q, error: qErr } = await supabaseAdmin
@@ -275,8 +300,10 @@ export const sendQuotation = createServerFn({ method: "POST" })
 
 // -------- Decision --------
 export const decideQuotation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string; decision: "accepted" | "rejected" }) => d)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { data: q } = await supabaseAdmin
       .from("stone_quotations")
@@ -310,8 +337,10 @@ export const decideQuotation = createServerFn({ method: "POST" })
 
 // -------- Delete --------
 export const deleteQuotation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => d)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertStaff(context.supabase, context.userId);
     const supabaseAdmin = await admin();
     const { data: q } = await supabaseAdmin
       .from("stone_quotations")

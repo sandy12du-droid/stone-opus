@@ -7,7 +7,7 @@ export async function readKenyaCompany(db: SupabaseClient<Database>, warehouseId
   if (result.error) throw new Error(result.error.message);
   const company = result.data;
   if (!company) return null;
-  const [parties, accounts, taxes, documents, items, payments, journals, lines, audit, membership, stock, etims, comms] = await Promise.all([
+  const [parties, accounts, taxes, documents, items, payments, journals, lines, audit, membership, stock, etims, comms, purchaseReceipts, bankStatements, bankLines] = await Promise.all([
     db.from("erp_parties").select("*").eq("company_id", company.id).order("name").limit(10000),
     db.from("erp_accounts").select("*").eq("company_id", company.id).order("code").limit(10000),
     db.from("erp_tax_codes").select("*").eq("company_id", company.id).order("rate", { ascending: false }),
@@ -21,11 +21,14 @@ export async function readKenyaCompany(db: SupabaseClient<Database>, warehouseId
     db.from("erp_stock_movements").select("*").eq("company_id", company.id).eq("warehouse_id", warehouseId).order("created_at", { ascending: false }).limit(10000),
     db.from("erp_etims_submissions").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(1000),
     db.from("erp_communications").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(1000),
+    db.from("erp_purchase_receipts").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(10000),
+    db.from("erp_bank_statements").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(1000),
+    db.from("erp_bank_statement_lines").select("*").eq("company_id", company.id).order("transaction_date", { ascending: false }).limit(10000),
   ]);
-  for (const response of [parties, accounts, taxes, documents, items, payments, journals, lines, audit, membership, stock, etims, comms]) {
+  for (const response of [parties, accounts, taxes, documents, items, payments, journals, lines, audit, membership, stock, etims, comms, purchaseReceipts, bankStatements, bankLines]) {
     if (response.error) throw new Error(response.error.message);
   }
-  for (const response of [parties, documents, items, payments, journals, lines]) {
+  for (const response of [parties, documents, items, payments, journals, lines, purchaseReceipts, bankLines]) {
     if ((response.data?.length ?? 0) >= 1000) throw new Error("This company needs paginated reporting before additional records can be summarized safely.");
   }
   return {
@@ -35,5 +38,6 @@ export async function readKenyaCompany(db: SupabaseClient<Database>, warehouseId
     journals: journals.data ?? [], lines: lines.data ?? [], audit: audit.data ?? [],
     role: membership.data?.[0]?.role ?? "viewer", stock: stock.data ?? [],
     etims: etims.data ?? [], comms: comms.data ?? [],
+    purchaseReceipts: purchaseReceipts.data ?? [], bankStatements: bankStatements.data ?? [], bankLines: bankLines.data ?? [],
   };
 }

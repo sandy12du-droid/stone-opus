@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2 } from "lucide-react";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
-import { createKenyaSalesOrder, createKenyaExpense, createKenyaInvoice, createKenyaPurchaseOrder, creditKenyaInvoice, postKenyaInvoice, receiveKenyaPurchaseOrder, recordKenyaPayment, recordKenyaStock } from "@/lib/kenya-erp.functions";
+import { createKenyaSalesOrder, createKenyaExpense, createKenyaInvoice, createKenyaMatchedBill, createKenyaPurchaseOrder, creditKenyaInvoice, postKenyaInvoice, postKenyaPurchaseBill, receiveKenyaPurchaseDelivery, recordKenyaPayment, recordKenyaStock } from "@/lib/kenya-erp.functions";
 import type { KenyaData } from "@/lib/kenya-erp";
 import { formatMoney } from "@/lib/location";
 import { downloadDocumentPdf } from "@/lib/kenya-pdf";
@@ -61,12 +62,13 @@ function InvoiceDetail({ data, invoice, paid, close, creditNote }: { data: Kenya
   const credit = useServerFn(creditKenyaInvoice);
   const [reason, setReason] = useState("");
   const refresh = useRefresh();
-  const post = useServerFn(postKenyaInvoice);
+  const postInvoice = useServerFn(postKenyaInvoice);
+  const postBill = useServerFn(postKenyaPurchaseBill);
   const pay = useServerFn(recordKenyaPayment);
   const payAccounts = data.accounts.filter(a => ["1000", "1010", "1020"].includes(a.code));
   const balance = Math.round((Number(invoice.total) - paid) * 100) / 100;
   const [form, setForm] = useState({ account: payAccounts[0]?.id ?? "", amount: String(balance), reference: "", date: today() });
-  const posting = useMutation({ mutationFn: () => post({ data: { document_id: invoice.id } }), onSuccess: refresh });
+  const posting = useMutation({ mutationFn: () => invoice.kind === "bill" ? postBill({ data: { document_id: invoice.id } }) : postInvoice({ data: { document_id: invoice.id } }), onSuccess: refresh });
   const crediting = useMutation({ mutationFn: () => credit({ data: { document_id: invoice.id, reason, date: today() } }), onSuccess: refresh });
   const paying = useMutation({ mutationFn: () => pay({ data: { document_id: invoice.id, account_id: form.account, amount: Number(form.amount), date: form.date, reference: form.reference } }), onSuccess: () => { setForm(f => ({ ...f, reference: "" })); refresh(); } });
   const items = data.items.filter(i => i.document_id === invoice.id);
@@ -74,7 +76,8 @@ function InvoiceDetail({ data, invoice, paid, close, creditNote }: { data: Kenya
   const writable = canWrite(data.role);
   return <section className="mt-7 border-t border-border pt-5">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{invoice.number}</h2><p className="text-xs text-muted-foreground">{customer?.name} {customer?.kra_pin ? `· KRA PIN ${customer.kra_pin}` : ""}</p></div>
-      <div className="flex gap-2">{invoice.status === "draft" && writable && <Button size="sm" onClick={() => posting.mutate()} disabled={posting.isPending}>{posting.isPending ? "Posting…" : "Post to ledger"}</Button>}<Button size="sm" variant="outline" onClick={() => downloadDocumentPdf(data, invoice, paid)}>Download PDF</Button>{creditNote && <Button size="sm" variant="outline" onClick={() => downloadDocumentPdf(data, creditNote, 0)}>Credit note PDF</Button>}<Button size="sm" variant="ghost" onClick={close}>Close</Button></div></div>
+      <div className="flex gap-2">{invoice.status === "draft" && writable && (invoice.kind !== "invoice" || invoice.approval_status === "approved") && <Button size="sm" onClick={() => posting.mutate()} disabled={posting.isPending}>{posting.isPending ? "Posting…" : invoice.kind === "bill" ? "Post matched bill" : "Post to ledger"}</Button>}<Button size="sm" variant="outline" onClick={() => downloadDocumentPdf(data, invoice, paid)}>Download PDF</Button>{creditNote && <Button size="sm" variant="outline" onClick={() => downloadDocumentPdf(data, creditNote, 0)}>Credit note PDF</Button>}<Button size="sm" variant="ghost" onClick={close}>Close</Button></div></div>
+    {invoice.kind === "invoice" && invoice.status === "draft" && invoice.approval_status !== "approved" && <p className="mb-3 text-xs text-muted-foreground">Posting is locked until the company owner approves this invoice.</p>}
     {posting.error && <p role="alert" className="mb-3 text-sm text-destructive">{posting.error.message}</p>}
     <div className="overflow-x-auto border-y border-border"><Table><TableHeader><TableRow><TableHead>Description</TableHead><TableHead>Stock item</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">Net</TableHead><TableHead className="text-right">VAT</TableHead></TableRow></TableHeader>
       <TableBody>{items.map(i => <TableRow key={i.id}><TableCell>{i.description}</TableCell><TableCell>{i.stock_item || "—"}</TableCell><TableCell className="text-right tabular-nums">{Number(i.quantity)} {i.unit}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(i.unit_price))}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(i.net_amount))}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(i.tax_amount))}</TableCell></TableRow>)}</TableBody></Table></div>
@@ -208,12 +211,13 @@ export function PurchaseOrders({ data }: { data: KenyaData }) {
   const pos = data.documents.filter(d => d.kind === "purchase_order");
   const party = (id: string | null) => data.parties.find(p => p.id === id)?.name ?? "—";
   const billFor = (id: string) => data.documents.find(d => d.kind === "bill" && d.original_document_id === id);
+  const receiptFor = (id: string) => data.purchaseReceipts.find(r => r.purchase_order_id === id);
   const selected = pos.find(p => p.id === open);
   return <>
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-semibold">Purchase orders · KSh</h2>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Supplier purchase orders · KSh</h2><p className="mt-1 text-xs text-muted-foreground">POs are commitments and do not post to the ledger. Delivery and billing are separate auditable steps.</p></div>
       {canWrite(data.role) && <Button size="sm" onClick={() => setCreating(true)} disabled={data.accounts.length === 0}><Plus className="mr-1.5 h-4 w-4" />New purchase order</Button>}</div>
-    <div className="overflow-x-auto border-y border-border"><Table><TableHeader><TableRow><TableHead>Number</TableHead><TableHead>Supplier</TableHead><TableHead>Date</TableHead><TableHead>Expected</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
-      <TableBody>{pos.map(p => <TableRow key={p.id} className="cursor-pointer" onClick={() => setOpen(p.id)}><TableCell className="font-mono text-xs">{p.number}</TableCell><TableCell>{party(p.party_id)}</TableCell><TableCell>{p.document_date}</TableCell><TableCell>{p.due_date}</TableCell><TableCell>{billFor(p.id) ? `Received · ${billFor(p.id)!.number}` : "Open"}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(p.total))}</TableCell></TableRow>)}</TableBody></Table>
+    <div className="overflow-x-auto border-y border-border"><Table><TableHeader><TableRow><TableHead>Number</TableHead><TableHead>Supplier</TableHead><TableHead>Date</TableHead><TableHead>Expected</TableHead><TableHead>Delivery / bill</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
+      <TableBody>{pos.map(p => { const receipt = receiptFor(p.id); const bill = billFor(p.id); return <TableRow key={p.id} className="cursor-pointer" onClick={() => setOpen(p.id)}><TableCell className="font-mono text-xs">{p.number}</TableCell><TableCell>{party(p.party_id)}</TableCell><TableCell>{p.document_date}</TableCell><TableCell>{p.due_date}</TableCell><TableCell className="text-xs">{bill ? `${bill.number} · ${bill.status}` : receipt ? `${receipt.receipt_number} · awaiting bill` : "Open · awaiting delivery"}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(p.total))}</TableCell></TableRow>; })}</TableBody></Table>
       {pos.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">No purchase orders yet.</p>}</div>
     {selected && <PoDetail data={data} po={selected} close={() => setOpen(null)} />}
     {creating && <InvoiceEditor purchase data={data} close={() => setCreating(false)} />}
@@ -222,23 +226,38 @@ export function PurchaseOrders({ data }: { data: KenyaData }) {
 
 function PoDetail({ data, po, close }: { data: KenyaData; po: KenyaData["documents"][number]; close: () => void }) {
   const refresh = useRefresh();
-  const receive = useServerFn(receiveKenyaPurchaseOrder);
-  const [f, setF] = useState({ ref: "", bin: "", date: today() });
-  const receiving = useMutation({ mutationFn: () => receive({ data: { document_id: po.id, supplier_ref: f.ref, bin: f.bin, date: f.date } }), onSuccess: refresh });
+  const receive = useServerFn(receiveKenyaPurchaseDelivery);
+  const createBill = useServerFn(createKenyaMatchedBill);
+  const [delivery, setDelivery] = useState({ note: "", bin: "", date: today() });
+  const [billForm, setBillForm] = useState({ ref: "", date: today(), due: addDays(today(), 30) });
+  const receiving = useMutation({ mutationFn: () => receive({ data: { document_id: po.id, delivery_note: delivery.note, bin: delivery.bin, date: delivery.date } }), onSuccess: refresh });
+  const billing = useMutation({ mutationFn: () => createBill({ data: { document_id: po.id, supplier_ref: billForm.ref, date: billForm.date, due: billForm.due } }), onSuccess: refresh });
   const items = data.items.filter(i => i.document_id === po.id);
+  const receipt = data.purchaseReceipts.find(r => r.purchase_order_id === po.id);
+  const bill = data.documents.find(d => d.kind === "bill" && d.original_document_id === po.id);
   return <section className="mt-7 border-t border-border pt-5">
-    <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">{po.number}</h2><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => downloadDocumentPdf(data, po, 0)}>Download PDF</Button><Button size="sm" variant="ghost" onClick={close}>Close</Button></div></div>
+    <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">{po.number}</h2><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => downloadDocumentPdf(data, po, 0)}>Download supplier PO</Button><Button size="sm" variant="ghost" onClick={close}>Close</Button></div></div>
     <div className="overflow-x-auto border-y border-border"><Table><TableHeader><TableRow><TableHead>Description</TableHead><TableHead>Stock item</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Cost</TableHead><TableHead className="text-right">Net</TableHead><TableHead className="text-right">VAT</TableHead></TableRow></TableHeader>
       <TableBody>{items.map(i => <TableRow key={i.id}><TableCell>{i.description}</TableCell><TableCell>{i.stock_item || "—"}</TableCell><TableCell className="text-right tabular-nums">{Number(i.quantity)} {i.unit}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(i.unit_price))}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(i.net_amount))}</TableCell><TableCell className="text-right tabular-nums">{ksh(Number(i.tax_amount))}</TableCell></TableRow>)}</TableBody></Table></div>
-    <p className="mt-3 text-right text-sm font-medium tabular-nums">Total {ksh(Number(po.total))}</p>
-    {po.status === "draft" && canWrite(data.role) && <form className="mt-6 grid gap-3 border-t border-border pt-4 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); receiving.mutate(); }}>
-      <div><Label className="text-xs">Supplier invoice no.</Label><Input required aria-label="Supplier invoice number" value={f.ref} onChange={e => setF({ ...f, ref: e.target.value })} /></div>
-      <div><Label className="text-xs">Receive into bin</Label><Input aria-label="Receiving bin" value={f.bin} onChange={e => setF({ ...f, bin: e.target.value })} /></div>
-      <div><Label className="text-xs">Received on</Label><Input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></div>
-      <div className="flex items-end"><Button type="submit" size="sm" className="w-full" disabled={receiving.isPending}>{receiving.isPending ? "Receiving…" : "Receive & create bill"}</Button></div>
-      <p className="text-xs text-muted-foreground sm:col-span-4">Adds stock lines to the Kenya warehouse and posts a supplier bill: Inventory + Input VAT (debit), Accounts Payable (credit).</p>
+    <p className="mt-3 text-right text-sm font-medium tabular-nums">PO total {ksh(Number(po.total))}</p>
+    {receipt && <section className="mt-6 border-t border-border pt-4"><h3 className="text-sm font-semibold">Delivery receipt {receipt.receipt_number}</h3><dl className="mt-3 grid gap-3 text-sm sm:grid-cols-4">{[["Delivery note", receipt.delivery_note], ["Received", receipt.receipt_date], ["Bin", receipt.bin_location || "—"], ["Status", "Posted · Inventory / GRNI"]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1">{value}</dd></div>)}</dl></section>}
+    {!receipt && po.status === "draft" && canWrite(data.role) && <form className="mt-6 grid gap-3 border-t border-border pt-4 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); receiving.mutate(); }}>
+      <div><Label className="text-xs">Supplier delivery note</Label><Input required aria-label="Supplier delivery note" value={delivery.note} onChange={e => setDelivery({ ...delivery, note: e.target.value })} /></div>
+      <div><Label className="text-xs">Receive into bin</Label><Input aria-label="Receiving bin" value={delivery.bin} onChange={e => setDelivery({ ...delivery, bin: e.target.value })} /></div>
+      <div><Label className="text-xs">Received on</Label><Input type="date" value={delivery.date} onChange={e => setDelivery({ ...delivery, date: e.target.value })} /></div>
+      <div className="flex items-end"><Button type="submit" size="sm" className="w-full" disabled={receiving.isPending}>{receiving.isPending ? "Posting…" : "Post delivery receipt"}</Button></div>
+      <p className="text-xs text-muted-foreground sm:col-span-4">Adds the full PO stock to this Kenya warehouse and posts Inventory (debit) against Goods Received Not Invoiced (credit). No supplier bill is created yet.</p>
       {receiving.error && <p role="alert" className="text-sm text-destructive sm:col-span-4">{receiving.error.message}</p>}
     </form>}
+    {receipt && !bill && canWrite(data.role) && <form className="mt-6 grid gap-3 border-t border-border pt-4 sm:grid-cols-4" onSubmit={e => { e.preventDefault(); billing.mutate(); }}>
+      <div><Label className="text-xs">Supplier invoice number</Label><Input required aria-label="Supplier invoice number" value={billForm.ref} onChange={e => setBillForm({ ...billForm, ref: e.target.value })} /></div>
+      <div><Label className="text-xs">Bill date</Label><Input type="date" value={billForm.date} onChange={e => setBillForm({ ...billForm, date: e.target.value })} /></div>
+      <div><Label className="text-xs">Due date</Label><Input type="date" value={billForm.due} onChange={e => setBillForm({ ...billForm, due: e.target.value })} /></div>
+      <div className="flex items-end"><Button type="submit" size="sm" className="w-full" disabled={billing.isPending}>{billing.isPending ? "Matching…" : "Create matched bill"}</Button></div>
+      <p className="text-xs text-muted-foreground sm:col-span-4">The bill must match this PO and its posted delivery. Posting reverses GRNI, records Input VAT and creates Accounts Payable.</p>
+      {billing.error && <p role="alert" className="text-sm text-destructive sm:col-span-4">{billing.error.message}</p>}
+    </form>}
+    {bill && <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm"><p>Matched bill <span className="font-mono text-xs">{bill.number}</span> · {bill.status} · {ksh(Number(bill.total))}</p><Button asChild size="sm" variant="outline"><Link to="/kenya/$section" params={{ section: "bills" }}>Open in Purchase Bills</Link></Button></div>}
   </section>;
 }
 

@@ -127,7 +127,16 @@ export function canAccessPath(roles: AppRole[], pathname: string) {
 /** Safe internal redirect target — never allow off-site URLs. */
 export function sanitizeRedirect(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
+  let decoded: string;
+  try { decoded = decodeURIComponent(value); } catch { return undefined; }
+  if (/[\\\u0000-\u001f]/.test(decoded)) return undefined;
   if (!value.startsWith("/") || value.startsWith("//")) return undefined;
-  if (value.startsWith("/login") || value.startsWith("/forgot-password")) return undefined;
-  return value;
+  try {
+    const url = new URL(value, "https://arquane.local");
+    if (url.origin !== "https://arquane.local") return undefined;
+    if (url.pathname.startsWith("/login") || url.pathname.startsWith("/forgot-password")) return undefined;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return undefined;
+  }
 }

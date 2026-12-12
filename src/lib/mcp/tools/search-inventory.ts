@@ -17,18 +17,20 @@ export default defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     const take = Math.min(Math.max(limit ?? 10, 1), 50);
     const supabase = supabaseForUser(ctx);
-    let builder = supabase
+    const makeQuery = () => supabase
       .from("stone_products")
-      .select(
-        "id,name,sku,color_family,finish,thickness_mm,list_price_per_m2,price_group,is_new_arrival,tags",
-      )
+      .select("id,name,sku,color_family,finish,thickness_mm,list_price_per_m2,price_group,is_new_arrival,tags")
       .limit(take);
-    if (query) builder = builder.or(`name.ilike.%${query}%,sku.ilike.%${query}%`);
-    const { data, error } = await builder;
+    const pattern = `%${query.replace(/[%\\]/g, "")}%`;
+    const responses = query
+      ? await Promise.all([makeQuery().ilike("name", pattern), makeQuery().ilike("sku", pattern)])
+      : [await makeQuery()];
+    const error = responses.find(response => response.error)?.error;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const data = [...new Map(responses.flatMap(response => response.data ?? []).map(row => [row.id, row])).values()].slice(0, take);
     return {
-      content: [{ type: "text", text: JSON.stringify(data ?? [], null, 2) }],
-      structuredContent: { products: data ?? [] },
+      content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+      structuredContent: { products: data },
     };
   },
 });
