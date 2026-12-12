@@ -5,29 +5,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const readKenya = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(z.object({ warehouseId: z.string().uuid() }))
   .handler(async ({ data, context }) => {
-    const db = context.supabase;
-    const result = await db.from("erp_companies").select("*").eq("warehouse_id", data.warehouseId).maybeSingle();
-    if (result.error) throw new Error(result.error.message);
-    const company = result.data;
-    if (!company) return null;
-    const [parties, accounts, taxes, documents, items, payments, journals, lines, audit, membership, stock, etims, comms] = await Promise.all([
-      db.from("erp_parties").select("*").eq("company_id", company.id).order("name").limit(10000),
-      db.from("erp_accounts").select("*").eq("company_id", company.id).order("code").limit(10000),
-      db.from("erp_tax_codes").select("*").eq("company_id", company.id).order("rate", { ascending: false }),
-      db.from("erp_documents").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(10000),
-      db.from("erp_document_items").select("*").eq("company_id", company.id).limit(10000),
-      db.from("erp_payments").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(10000),
-      db.from("erp_journals").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(10000),
-      db.from("erp_journal_lines").select("*").eq("company_id", company.id).limit(10000),
-      db.from("erp_audit_events").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(200),
-      db.from("erp_memberships").select("role").eq("company_id", company.id).eq("user_id", context.userId),
-      db.from("erp_stock_movements").select("*").eq("company_id", company.id).eq("warehouse_id", data.warehouseId).order("created_at", { ascending: false }).limit(10000),
-      db.from("erp_etims_submissions").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(1000),
-      db.from("erp_communications").select("*").eq("company_id", company.id).order("created_at", { ascending: false }).limit(1000),
-    ]);
-    for (const response of [parties, accounts, taxes, documents, items, payments, journals, lines, audit, membership, stock, etims, comms]) if (response.error) throw new Error(response.error.message);
-    for (const response of [parties, documents, items, payments, journals, lines]) if ((response.data?.length ?? 0) >= 1000) throw new Error("This company needs paginated reporting before additional records can be summarized safely.");
-    return { company, parties: parties.data ?? [], accounts: accounts.data ?? [], taxes: taxes.data ?? [], documents: documents.data ?? [], items: items.data ?? [], payments: payments.data ?? [], journals: journals.data ?? [], lines: lines.data ?? [], audit: audit.data ?? [], role: membership.data?.[0]?.role ?? "viewer", stock: stock.data ?? [], etims: etims.data ?? [], comms: comms.data ?? [] };
+    const { readKenyaCompany } = await import("@/lib/kenya-data.server");
+    return readKenyaCompany(context.supabase, data.warehouseId, context.userId);
   });
 
 const text = z.string().trim().max(500);

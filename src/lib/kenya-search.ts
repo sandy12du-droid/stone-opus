@@ -3,6 +3,8 @@
 import type { KenyaData, KenyaSection } from "@/lib/kenya-erp";
 
 export type KenyaSearchKind = "invoice" | "sales_order" | "expense" | "refund" | "stock" | "ledger" | "credit_note" | "bill" | "purchase_order";
+export const kenyaSearchKindLabel: Record<KenyaSearchKind, string> = { invoice: "Invoice", sales_order: "Sales order", expense: "Expense", refund: "Refund", stock: "Stock movement", ledger: "Ledger entry", credit_note: "Credit note", bill: "Bill", purchase_order: "Purchase order" };
+export function isKenyaSearchKind(value: string): value is KenyaSearchKind { return value in kenyaSearchKindLabel; }
 export interface KenyaSearchResult { id: string; kind: KenyaSearchKind; label: string; sub: string; amount: number | null; date: string; section: KenyaSection }
 
 type SearchInput = Pick<KenyaData, "company" | "documents" | "parties" | "payments" | "stock" | "journals" | "lines" | "accounts">;

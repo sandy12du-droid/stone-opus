@@ -106,6 +106,13 @@
       "when": 1791782935084,
       "tag": "0014_kenya_selftest_refund_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797091567245,
+      "tag": "0015_kenya_saved_search_views",
+      "breakpoints": true
     }
   ]
 }

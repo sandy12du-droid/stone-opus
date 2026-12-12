@@ -48,6 +48,7 @@ import { Route as AuthenticatedWorkspaceExecutiveRouteImport } from './routes/_a
 import { Route as AuthenticatedCrmCustomersCustomerIdRouteImport } from './routes/_authenticated/crm.customers.$customerId'
 import { Route as AuthenticatedInventoryProductsProductIdRouteImport } from './routes/_authenticated/inventory.products.$productId'
 import { Route as AuthenticatedSalesOpportunitiesOpportunityIdRouteImport } from './routes/_authenticated/sales.opportunities.$opportunityId'
+import { Route as AuthenticatedKenyaRecordKindRecordIdRouteImport } from './routes/_authenticated/kenya.record.$kind.$recordId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -264,6 +265,12 @@ const AuthenticatedSalesOpportunitiesOpportunityIdRoute =
     path: '/$opportunityId',
     getParentRoute: () => AuthenticatedSalesOpportunitiesRoute,
   } as any)
+const AuthenticatedKenyaRecordKindRecordIdRoute =
+  AuthenticatedKenyaRecordKindRecordIdRouteImport.update({
+    id: '/kenya/record/$kind/$recordId',
+    path: '/kenya/record/$kind/$recordId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -304,6 +311,7 @@ export interface FileRoutesByFullPath {
   '/crm/customers/$customerId': typeof AuthenticatedCrmCustomersCustomerIdRoute
   '/inventory/products/$productId': typeof AuthenticatedInventoryProductsProductIdRoute
   '/sales/opportunities/$opportunityId': typeof AuthenticatedSalesOpportunitiesOpportunityIdRoute
+  '/kenya/record/$kind/$recordId': typeof AuthenticatedKenyaRecordKindRecordIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -344,6 +352,7 @@ export interface FileRoutesByTo {
   '/crm/customers/$customerId': typeof AuthenticatedCrmCustomersCustomerIdRoute
   '/inventory/products/$productId': typeof AuthenticatedInventoryProductsProductIdRoute
   '/sales/opportunities/$opportunityId': typeof AuthenticatedSalesOpportunitiesOpportunityIdRoute
+  '/kenya/record/$kind/$recordId': typeof AuthenticatedKenyaRecordKindRecordIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -386,6 +395,7 @@ export interface FileRoutesById {
   '/_authenticated/crm/customers/$customerId': typeof AuthenticatedCrmCustomersCustomerIdRoute
   '/_authenticated/inventory/products/$productId': typeof AuthenticatedInventoryProductsProductIdRoute
   '/_authenticated/sales/opportunities/$opportunityId': typeof AuthenticatedSalesOpportunitiesOpportunityIdRoute
+  '/_authenticated/kenya/record/$kind/$recordId': typeof AuthenticatedKenyaRecordKindRecordIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -428,6 +438,7 @@ export interface FileRouteTypes {
     | '/crm/customers/$customerId'
     | '/inventory/products/$productId'
     | '/sales/opportunities/$opportunityId'
+    | '/kenya/record/$kind/$recordId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -468,6 +479,7 @@ export interface FileRouteTypes {
     | '/crm/customers/$customerId'
     | '/inventory/products/$productId'
     | '/sales/opportunities/$opportunityId'
+    | '/kenya/record/$kind/$recordId'
   id:
     | '__root__'
     | '/'
@@ -509,6 +521,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm/customers/$customerId'
     | '/_authenticated/inventory/products/$productId'
     | '/_authenticated/sales/opportunities/$opportunityId'
+    | '/_authenticated/kenya/record/$kind/$recordId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -800,6 +813,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSalesOpportunitiesOpportunityIdRouteImport
       parentRoute: typeof AuthenticatedSalesOpportunitiesRoute
     }
+    '/_authenticated/kenya/record/$kind/$recordId': {
+      id: '/_authenticated/kenya/record/$kind/$recordId'
+      path: '/kenya/record/$kind/$recordId'
+      fullPath: '/kenya/record/$kind/$recordId'
+      preLoaderRoute: typeof AuthenticatedKenyaRecordKindRecordIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -925,6 +945,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsLocationsRoute: typeof AuthenticatedSettingsLocationsRoute
   AuthenticatedSettingsMcpLogsRoute: typeof AuthenticatedSettingsMcpLogsRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+  AuthenticatedKenyaRecordKindRecordIdRoute: typeof AuthenticatedKenyaRecordKindRecordIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -952,6 +973,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsLocationsRoute: AuthenticatedSettingsLocationsRoute,
   AuthenticatedSettingsMcpLogsRoute: AuthenticatedSettingsMcpLogsRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+  AuthenticatedKenyaRecordKindRecordIdRoute:
+    AuthenticatedKenyaRecordKindRecordIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

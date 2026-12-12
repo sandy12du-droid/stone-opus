@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { searchKenya } from "../src/lib/kenya-search";
+import { buildKenyaAiContext, validKenyaCitations } from "../src/lib/kenya-ai";
 
 const KE = "ke", HQ = "hq";
 const fixture: any = {
@@ -67,6 +68,19 @@ describe.if(Boolean(live))("Kenya ledger (live database, rolled back)", () => {
     expect(others.map((c: { id: string }) => c.id)).not.toContain(kenya.id);
     const leaked = await api(`erp_stock_movements?company_id=eq.${kenya.id}&warehouse_id=neq.${ke.id}&select=id`);
     expect(leaked).toHaveLength(0);
+  });
+});
+
+describe("Kenya AI retrieval", () => {
+  test("answers retrieve relevant Kenya records without other locations", () => {
+    const { candidates } = buildKenyaAiContext(fixture, "Show the Nairobi expense");
+    expect(candidates.some(r => r.id === "d3")).toBe(true);
+    for (const id of ["x1", "s2", "j2"]) expect(candidates.map(r => r.id)).not.toContain(id);
+  });
+  test("model citations cannot link records outside the authorized retrieval set", () => {
+    const { candidates } = buildKenyaAiContext(fixture, "Show invoice INV-1");
+    const valid = validKenyaCitations(candidates, [{ id: "d1", kind: "invoice" }, { id: "x1", kind: "invoice" }]);
+    expect(valid.map(r => r.id)).toEqual(["d1"]);
   });
 });
 

@@ -739,6 +739,54 @@ export type Database = {
           },
         ]
       }
+      erp_saved_views: {
+        Row: {
+          company_id: string
+          created_at: string
+          from_date: string | null
+          id: string
+          name: string
+          query: string
+          record_kind: string
+          to_date: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          from_date?: string | null
+          id?: string
+          name: string
+          query?: string
+          record_kind?: string
+          to_date?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          from_date?: string | null
+          id?: string
+          name?: string
+          query?: string
+          record_kind?: string
+          to_date?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "erp_saved_views_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "erp_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       erp_stock_movements: {
         Row: {
           company_id: string
