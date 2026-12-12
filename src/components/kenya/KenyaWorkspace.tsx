@@ -17,6 +17,7 @@ import { FinancialStatements } from "./KenyaStatements";
 import { KenyaSearch } from "./KenyaSearch";
 import { KenyaAssistant } from "./KenyaAssistant";
 import { KenyaReconciliation } from "./KenyaReconciliation";
+import { ManualJournalForm } from "./KenyaManualJournal";
 import { SalesOrders, Expenses, Approvals, TaxSettings, CsvButton, exportLedgerCsv } from "./KenyaFinance";
 
 export function KenyaWorkspace({ section }: { section: KenyaSection }) {
@@ -36,7 +37,7 @@ function KenyaContent({ section, warehouseId }: { section: KenyaSection; warehou
     {section === "overview" && <Overview data={data} />}
     {(section === "customers" || section === "suppliers") && <Parties data={data} kind={section === "customers" ? "customer" : "supplier"} />}
     {section === "accounts" && <><div className="mb-5 flex flex-wrap items-center justify-between gap-4"><h2 className="text-sm font-semibold">Company chart of accounts</h2>{data.accounts.length === 0 && editable && <Button size="sm" onClick={() => setup.mutate()} disabled={setup.isPending}><BookOpen className="mr-2 h-4 w-4" />{setup.isPending ? "Setting up…" : "Initialize accounts & tax codes"}</Button>}</div>{setup.error && <p role="alert" className="mb-3 text-sm text-destructive">{setup.error.message}</p>}<Accounts data={data} /></>}
-    {section === "journals" && <><div className="mb-4 flex justify-end"><CsvButton label="Export ledger CSV" onClick={() => exportLedgerCsv(data)} /></div><Journals data={data} /></>}
+    {section === "journals" && <>{editable && <ManualJournalForm data={data} />}<div className="mb-4 flex justify-end"><CsvButton label="Export ledger CSV" onClick={() => exportLedgerCsv(data)} /></div><Journals data={data} /></>}
     {section === "sales_orders" && <SalesOrders data={data} />}
     {section === "expenses" && <Expenses data={data} />}
     {section === "search" && <KenyaSearch data={data} />}

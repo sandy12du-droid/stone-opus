@@ -2126,6 +2126,15 @@ export type Database = {
         Returns: string
       }
       erp_post_invoice: { Args: { p_document: string }; Returns: string }
+      erp_post_manual_journal: {
+        Args: {
+          p_company: string
+          p_date: string
+          p_description: string
+          p_lines: Json
+        }
+        Returns: string
+      }
       erp_post_matched_purchase_bill: {
         Args: { p_bill: string }
         Returns: string

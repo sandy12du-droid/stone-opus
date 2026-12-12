@@ -155,6 +155,27 @@
       "when": 1797093096392,
       "tag": "0021_bind_role_checks_and_restrict_project_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797094764591,
+      "tag": "0022_kenya_manual_journal_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797095066086,
+      "tag": "0023_kenya_members_can_see_their_location",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797095081906,
+      "tag": "0024_merge_warehouse_read_policies",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,2 @@
+CREATE POLICY "erp members read their warehouse" ON public.stone_warehouses FOR SELECT TO authenticated
+USING (EXISTS (SELECT 1 FROM public.erp_companies c JOIN public.erp_memberships m ON m.company_id = c.id WHERE c.warehouse_id = stone_warehouses.id AND m.user_id = (SELECT auth.uid())));

@@ -98,3 +98,6 @@ export const unreconcileKenyaBankLine = createServerFn({ method: "POST" }).middl
   .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_unreconcile_statement_line", { p_line: data.line_id }); rpcError(r.error); return { ok: true }; });
 export const runKenyaSelfTest = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ company_id: z.string().uuid() }))
   .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_run_selftest_v2", { p_company: data.company_id }); rpcError(r.error); return r.data as { passed: boolean; message: string }; });
+export const postKenyaManualJournal = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ company_id: z.string().uuid(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), description: z.string().trim().min(1).max(300), lines: z.array(z.object({ account_id: z.string().uuid(), debit: z.number().min(0), credit: z.number().min(0) })).min(2).max(50) }))
+  .handler(async ({ data, context }) => { const r = await context.supabase.rpc("erp_post_manual_journal", { p_company: data.company_id, p_date: data.date, p_description: data.description, p_lines: data.lines }); rpcError(r.error); return { journal: r.data as string }; });
