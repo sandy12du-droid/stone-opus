@@ -20,4 +20,12 @@
 - [x] Per-user named search views with reopen, update and delete.
 - [x] Dedicated shareable Kenya record detail pages; replace search pop-up links.
 
-Invoices post through the stock-aware posting function; period locks and approvals are still pending. Live email, WhatsApp Business and KRA eTIMS require provider configuration.
+## Current request
+- [ ] Connect live KRA eTIMS submission securely; blocked until approved OSCU/VSCU credentials and production access are supplied.
+- [ ] Fix the remaining stone_products anonymous-read security finding and re-scan; leave all other findings unchanged unless newly reported.
+- [ ] Require owner approval for every Kenya invoice and expense before posting, with a dedicated pending-approval page.
+- [ ] Complete supplier POs with auditable delivery receipts, bill matching and balanced ledger postings.
+- [ ] Add Kenya bank statements, reconciliation, balances and links to invoices, expenses and payments.
+- [ ] Add focused accounting, approval, reconciliation and location-isolation tests; verify the main flows in the preview.
+
+Invoices post through the stock-aware posting function; period locks are still pending. Live email, WhatsApp Business and KRA eTIMS require provider configuration.
